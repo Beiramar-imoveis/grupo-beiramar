@@ -793,6 +793,13 @@
   .field textarea{resize:vertical;min-height:110px}
   form .btn-primary{width:100%;justify-content:center;margin-top:4px}
   .form-note{font-size:12.5px;color:var(--text-soft);margin-top:16px;text-align:center}
+  /* envio do formulário (enviar.php → imobiliaria@grupobeiramar.com.br) */
+  .hp-field{position:absolute!important;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
+  .form-status{margin-top:16px;font-size:14px;line-height:1.5;font-weight:600;text-align:center;color:var(--text-soft)}
+  .form-status:empty{display:none}
+  .form-status.is-ok{color:#0F7A4A}
+  .form-status.is-error{color:#B42318}
+  form button[aria-busy="true"]{opacity:.7;cursor:progress}
 
   /* ---------- footer ---------- */
   footer{background:var(--ink);color:#fff;padding:80px 0 36px}
@@ -1558,10 +1565,11 @@
       </div>
 
       <div class="reveal">
-        <form id="contactForm" action="https://api.web3forms.com/submit" method="POST">
-          <input type="hidden" name="access_key" value="3d4ebba9-bbea-4efb-b910-c1501ea4f2af">
-          <div class="field"><label for="nome">Nome</label><input type="text" id="nome" name="nome" placeholder="Como podemos te chamar?" required></div>
-          <div class="field"><label for="email">E-mail</label><input type="email" id="email" name="email" placeholder="seu@email.com" required></div>
+        <form id="contactForm" action="/enviar.php" method="POST">
+          <input type="hidden" name="formulario" value="contato">
+          <div class="hp-field" aria-hidden="true"><label>Deixe este campo em branco<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+          <div class="field"><label for="nome">Nome</label><input type="text" id="nome" name="nome" autocomplete="name" maxlength="120" placeholder="Como podemos te chamar?" required></div>
+          <div class="field"><label for="email">E-mail</label><input type="email" id="email" name="email" autocomplete="email" maxlength="160" placeholder="seu@email.com" required></div>
           <div class="field"><label for="assunto">Sobre o que você quer falar?</label>
             <select id="assunto" name="assunto">
               <option>Comprar ou vender um imóvel</option>
@@ -1572,8 +1580,9 @@
               <option>Outro assunto</option>
             </select>
           </div>
-          <div class="field"><label for="msg">Mensagem</label><textarea id="msg" name="msg" placeholder="Conte um pouco sobre o que você procura."></textarea></div>
+          <div class="field"><label for="msg">Mensagem</label><textarea id="msg" name="mensagem" maxlength="5000" placeholder="Conte um pouco sobre o que você procura."></textarea></div>
           <button type="submit" class="btn btn-primary">Enviar mensagem <span class="arrow">→</span></button>
+          <p class="form-status" role="status" aria-live="polite"></p>
           <p class="form-note">Retornamos em até 1 dia útil.</p>
           <p class="form-privacy">Ao enviar, você concorda com o uso dos seus dados para retornarmos o contato, conforme a <a href="/privacidade.html">Política de Privacidade</a>.</p>
         </form>
@@ -1700,42 +1709,41 @@
   },{threshold:.6});
   document.querySelectorAll('.bn-num').forEach(el=>bnIO.observe(el));
 
-  document.getElementById('contactForm').addEventListener('submit', function(e) {
-  e.preventDefault();
-  const form = this;
-  const btn = form.querySelector('button');
-  const originalText = btn.innerHTML;
+  // Formulário de contato: enviado para /enviar.php, que manda um e-mail para
+  // imobiliaria@grupobeiramar.com.br. Sem JavaScript, o envio comum também funciona.
+  (function(){
+    const form=document.getElementById('contactForm'); if(!form) return;
+    const btn=form.querySelector('button[type="submit"]');
+    const status=form.querySelector('.form-status');
+    const original=btn.innerHTML;
+    const OK='Mensagem enviada. Obrigado pelo contato!';
+    const ERRO={
+      campos:'Confira seu nome e e-mail e tente novamente.',
+      limite:'Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente de novo.',
+      padrao:'Não foi possível enviar agora. Tente novamente ou escreva para imobiliaria@grupobeiramar.com.br.'
+    };
+    const mostrar=(classe,texto)=>{status.className='form-status'+(classe?' '+classe:'');status.textContent=texto};
 
-  btn.innerHTML = 'Enviando...';
-  btn.disabled = true;
+    form.addEventListener('submit',function(e){
+      if(!window.fetch||!window.FormData) return;
+      e.preventDefault();
+      if(btn.getAttribute('aria-busy')==='true') return;
+      btn.setAttribute('aria-busy','true');btn.disabled=true;btn.innerHTML='Enviando...';mostrar('','');
+      fetch(form.getAttribute('action'),{method:'POST',body:new FormData(form),credentials:'same-origin',headers:{Accept:'application/json'}})
+        .then(r=>r.json().catch(()=>({ok:false})))
+        .then(res=>{
+          if(res&&res.ok){form.reset();btn.innerHTML='Mensagem enviada ✓';btn.style.background='var(--royal)';mostrar('is-ok',OK);
+            setTimeout(()=>{btn.innerHTML=original;btn.style.background=''},2600);}
+          else{btn.innerHTML=original;mostrar('is-error',ERRO[res&&res.erro]||ERRO.padrao);}
+        })
+        .catch(()=>{btn.innerHTML=original;mostrar('is-error',ERRO.padrao)})
+        .then(()=>{btn.disabled=false;btn.removeAttribute('aria-busy')});
+    });
 
-  fetch(form.action, {
-    method: form.method,
-    body: new FormData(form),
-    headers: {
-      'Accept': 'application/json'
-    }
-  }).then(response => {
-    if (response.ok) {
-      btn.innerHTML = 'Mensagem enviada ✓';
-      btn.style.background = 'var(--royal)';
-      setTimeout(() => {
-        form.reset();
-        btn.innerHTML = originalText;
-        btn.style.background = '';
-        btn.disabled = false;
-      }, 2600);
-    } else {
-      alert('Ocorreu um erro ao enviar. Tente novamente.');
-      btn.innerHTML = originalText;
-      btn.disabled = false;
-    }
-  }).catch(error => {
-    alert('Erro de conexão ao enviar a mensagem.');
-    btn.innerHTML = originalText;
-    btn.disabled = false;
-  });
-});
+    // Retorno do envio sem JavaScript (enviar.php volta com ?enviado=1 ou ?erro=1)
+    const q=location.search;
+    if(/[?&](enviado|erro)=1/.test(q)){const ok=/enviado=1/.test(q);mostrar(ok?'is-ok':'is-error',ok?OK:ERRO.padrao);}
+  })();
 
   /* ---------- mapa interativo: hover (mouse), toque e teclado ---------- */
   (function(){
