@@ -38,7 +38,7 @@ modelo do site da BRM Asset.
 - Ferramentas de análise só rodam com consentimento. Os códigos do Google Analytics e do Clarity ficam
   em `js/consentimento.js` (`GA_ID` e `CLARITY_ID`) — não cole os scripts delas no `<head>`.
 - Ao incluir uma ferramenta nova, liste-a na tabela de cookies de `privacidade.html`.
-- Dados a preencher na política: razão social, CNPJ e encarregado (DPO), marcados em amarelo.
+- Quando o encarregado (DPO) for definido, inclua nome e e-mail na seção "Segurança e contato" de `privacidade.html`.
 
 ## Visualizar no computador
 
